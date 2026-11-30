@@ -37,10 +37,7 @@ simple_restart_biofile_txt='none' ! same but for passive tracers
 ! Option 1: give the ratio dt_internal/dt_external
    iteration2d_max_now=16  ! ratio dt_internal/dt_external
 ! Option 2: give the internal step (iteration2d_max_now will be adjusted)
-!  dti_fw=180.             ! internal time step in seconds
-!   dti_fw=10.             ! internal time step in seconds
-!  dti_fw=20.             ! internal time step in seconds
-  dti_fw=5.              ! internal time step in seconds
+  dti_fw=10.             ! internal time step in seconds
 
 ! dti_fw variable with time using the following file (if not 'none')
  variable_time_step_txt='none'

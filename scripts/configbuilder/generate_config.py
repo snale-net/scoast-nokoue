@@ -23,10 +23,6 @@ import logging
 import os
 from datetime import datetime
 
-import sys
-
-sys.path.append(".")
-
 from configbuilder.providers.symphonie.nokoue.v1.S26Nokoue import S26Nokoue
 
 
