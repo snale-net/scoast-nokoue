@@ -1,6 +1,6 @@
 FROM python:3.12-slim-trixie AS uvbin
 # Use the official Python 3.12 slim image for a lightweight base.
-FROM spatialetl:0.2.2 AS python-builder
+FROM spatialetl:0.2.3 AS python-builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client \
@@ -31,7 +31,7 @@ COPY . .
 RUN --mount=type=ssh --mount=from=ghcr.io/astral-sh/uv,source=/uv,target=/bin/uv \
  uv pip install . --python /app/.venv/bin/python
 
-FROM spatialetl:0.2.2 AS prod
+FROM spatialetl:0.2.3 AS prod
 
 # Copy the environment, but not the source code
 COPY --from=python-builder --chown=app:app /app/.venv /app/.venv

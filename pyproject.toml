@@ -20,7 +20,7 @@
 # SOFTWARE.
 [project]
 name = "scoast-nokoue"
-version = "1.6"
+version = "1.7"
 requires-python = ">=3.12"
 authors = [
   {name = "Fabien RÉTIF", email = "fabien.retif@snale.net"},
@@ -29,7 +29,7 @@ description = "Data transformation scripts for Nokoue modelling"
 readme = "README.md"
 
 dependencies = [
-    "spatialetl>=0.2.2",
+    "spatialetl>=0.2.3",
     "spatialetl-providers-common-interpcgal>=0.1",
     "spatialetl-providers-symphonie>=0.0.2",
     "spatialetl-providers-common-gdal>=0.0.2",

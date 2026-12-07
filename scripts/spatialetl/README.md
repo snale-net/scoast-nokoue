@@ -69,7 +69,7 @@ Compute the residence time of water from Lagangrian tracers.
 ## How to use
 
 ```bash
-docker run -v /XXXX/:/config -it "scoast-nokoue:1.3" python /app/spatialetl/symphonie_to_cog.py  \
+docker run -v /XXXX/:/config -it "scoast-nokoue:1.7" python /app/spatialetl/symphonie_to_cog.py  \
     -g /XXX/grid.nc \
     -d /XXX/REF2018 \
     -o /XXX/outputs \

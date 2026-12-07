@@ -31,7 +31,7 @@ srun --mpi=pmi2 singularity exec --pwd /model/SYMPHONIE_v391/RDIR/NOK_MORA_v391 
 	--bind ${PWD}:/model/NOK_MORA_v391 \
     --bind /work/softs/rh8/spack_install/linux-rhel8-x86_64/gcc-8.5.0/intel-oneapi-compilers-2021.3.0-po2unejzdcprr7unoes754heiqovvwbw/ \
     --bind /work/softs/rh8/spack_install_20/linux-rhel8-x86_64/gcc-8.5.0/intel-oneapi-mpi-2021.10.0-a4vpkrrwo5bemjm5tfa2d57c4u6pbky7/ \
-	/work/DTF/common/UC/SCOAST/NK/SYMPHONIE-v1.0/containers/symphonie-v1.1.sif \
+	/work/DTF/common/UC/SCOAST/NK/SYMPHONIE-v1.0/containers/symphonie-v1.3.sif \
     ./symphonie.exe
 ```
 
@@ -49,7 +49,7 @@ docker run \
   -v /XXXX/grid/:/XXXX/grid \
   -v /XXXX/forcings/:/XXXX/forcings/ \
   -v /XXXX/config/:/XXXX/config/  \
-  -it "scoast-nokoue:1.4" python /app/configbuilder/generate_config.py \
+  -it "scoast-nokoue:1.7" python /app/configbuilder/generate_config.py \
   -n REF2018-TRACERS \
   -o /XXXX/config/ \
   --start-time "2017-11-01 00:00:00" \
@@ -61,7 +61,7 @@ docker run \
   --mpi_hole_path  /XXXX/grid/description_trous_507.txt \ 
   --acadjas_mask_path  /XXXX/grid/mask_mangrove_cnes.dat \ 
   --tracers_first_let_out_start_time 2018-02 \
-  --tracers_let_out_count 0 \
+  --tracers_let_out_count 24 \
   --tracers_let_out_freq BMM  \
   --meteo_forcing_path /XXXX/forcings/ecmwf/2016-2019 \
   --ocean_forcing_path /XXXX/forcings/mercator \
@@ -74,7 +74,7 @@ singularity exec  \
   --bind /XXXX/grid \
   --bind /XXXX/forcings  \
   --bind /XXX/config  \
-  scoast-nokoue-v1.4.sif  \
+  scoast-nokoue-v1.7.sif  \
   python /app/configbuilder/generate_config.py 
   -n REF2018-TRACERS \
   -o /XXXX/config/ \

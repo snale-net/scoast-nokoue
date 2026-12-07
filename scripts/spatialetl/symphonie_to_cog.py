@@ -99,7 +99,7 @@ def parse_args():
 
 if __name__ == "__main__":
     start_time = time.time()
-    logging.setLevel(logging.RUN)
+    logging.setLevel(logging.DEBUG)
 
     args = parse_args()
 
@@ -115,7 +115,8 @@ if __name__ == "__main__":
         freq=args.freq
 
     # Read SYMPHONIE data
-    reader = CoverageReader(args.grid_path, args.graphique_folder)
+    reader = CoverageReader(args.grid_path,
+                            os.path.join(args.graphique_folder, "*symphonie*"))
 
     coverage = TimeCoverage(
         reader,
