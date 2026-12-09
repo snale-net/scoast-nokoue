@@ -53,12 +53,13 @@ class NotebookGrid(FileTemplate):
                     first_line = f.readline()
                 first_line_content = first_line.split()
 
-                nbdom_file = int(first_line_content[2])
+                nbdom_imax_file = int(first_line_content[0])
+                nbdom_jmax_file = int(first_line_content[1])
 
-                if nbdom_file != self.nbdom_imax * self.nbdom_jmax :
+                if nbdom_imax_file != self.nbdom_imax or nbdom_jmax_file != self.nbdom_jmax :
                     raise ValueError(
                         f"Error : MPI map file doesn't match with the MPI partitioning in notebook_grid.f \n"
-                        f"The notebook_grid.if uses { self.nbdom_imax * self.nbdom_jmax} domains while the MPI map file uses {nbdom_file} domains \n"
+                        f"The notebook_grid.if uses { self.nbdom_imax} * {self.nbdom_jmax} domains while the MPI map file uses {nbdom_imax_file} * {nbdom_jmax_file} domains \n"
                         f"Use the appropriate MPI map file for this notebook_grid.f or don't use an MPI map file"
                     )
                 self.mpi_map_file_name = value
