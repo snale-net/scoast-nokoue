@@ -114,7 +114,7 @@ def write_cog(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata=None)
     del dataset
 
 
-def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data):
+def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data, apply_simplification=False):
     mask = ~np.isnan(im_data)
 
     # Convert GDAL geotransform to Affine
@@ -132,15 +132,18 @@ def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data):
     ]
 
     merged = unary_union(polygons)
-    simplified = merged.simplify(min(abs(transform.a),abs(transform.e)), preserve_topology=True)
+    if apply_simplification:
+        logging.info("Apply simplification on features")
+        merged = merged.simplify(min(abs(transform.a),abs(transform.e)), preserve_topology=True)
 
     # Create GeoDataFrame and save
     gdf = gpd.GeoDataFrame(
         {"id": [1]},
-        geometry=[simplified],
+        geometry=[merged],
         crs=im_proj
     )
 
+    logging.info(f"Writing geoparquet {file_path}")
     gdf.to_parquet(file_path, index=False)
 
 

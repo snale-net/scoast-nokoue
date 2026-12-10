@@ -82,6 +82,19 @@ def get_parser():
     )
 
     parser.add_argument(
+        "--export_geoparquet",
+        action="store_true",
+        help="Enable exporting Geoparquet features of flooded areas (default: True)",
+        default=True
+    )
+
+    parser.add_argument(
+        "--simplification",
+        action="store_true",
+        help="Apply a simplication of flooded areas features (default: False)",
+    )
+
+    parser.add_argument(
         "--step",
         type=float,
         help="Compute range of SLR elevation from the original SSH value to ssh upper bound arguments",
@@ -113,6 +126,8 @@ if __name__ == '__main__':
 
     out_dir = args.output_folder
     export_cog = args.export_cog
+    export_geoparquet = args.export_geoparquet
+    apply_simplification = args.simplification
 
     # BEGIN
     if not os.path.exists(out_dir):
@@ -153,7 +168,9 @@ if __name__ == '__main__':
         fd = fast_atte_bathtub(dem, slr_data, land_mask, atte_factor=atte_factor)
 
         out_path = f"{out_dir}/{time.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level+level:.2f}m.parquet"
-        write_flood_extent_to_parquet(out_path, proj, geotrans, fd)
+
+        if export_geoparquet:
+            write_flood_extent_to_parquet(out_path, proj, geotrans, fd, apply_simplification)
 
         if export_cog:
             out_path = f"{out_dir}/{time.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level+level:.2f}m.tiff"
