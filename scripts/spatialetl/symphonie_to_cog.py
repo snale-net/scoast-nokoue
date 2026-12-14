@@ -99,7 +99,7 @@ def parse_args():
 
 if __name__ == "__main__":
     start_time = time.time()
-    logging.setLevel(logging.DEBUG)
+    logging.setLevel(logging.INFO)
 
     args = parse_args()
 

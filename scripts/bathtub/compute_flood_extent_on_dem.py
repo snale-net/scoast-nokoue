@@ -19,14 +19,17 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 import argparse
+import time
 from datetime import datetime
 import logging
 import os
 
 import numpy as np
 
-from bathtub.atte_bathtub import read_img, extract_sea_level_at_coastline, \
-    fast_atte_bathtub, write_flood_extent_to_parquet, write_cog, nan2neginf
+from bathtub.atte_bathtub import  fast_atte_bathtub
+from bathtub.io_processing import read_img, write_flood_extent_to_parquet, write_cog
+from bathtub.preprocessing import extract_sea_level_at_coastline
+from bathtub.utils import nan2neginf
 
 
 def get_parser():
@@ -82,16 +85,17 @@ def get_parser():
     )
 
     parser.add_argument(
-        "--export_geoparquet",
+        "--no_export_geoparquet",
         action="store_true",
-        help="Enable exporting Geoparquet features of flooded areas (default: True)",
-        default=True
+        help="Disable exporting Geoparquet features of flooded areas",
+        default=False
     )
 
     parser.add_argument(
         "--simplification",
         action="store_true",
         help="Apply a simplication of flooded areas features (default: False)",
+        default=False
     )
 
     parser.add_argument(
@@ -112,6 +116,7 @@ def get_parser():
 
 
 if __name__ == '__main__':
+    timer_start_time = time.time()
     logging.basicConfig(format='[%(levelname)s] %(message)s', level=logging.INFO)
 
     # PARAMETERS
@@ -121,13 +126,17 @@ if __name__ == '__main__':
     dem_file = args.dem_path
     mask_file = args.mask_path
 
-    time = args.date
-    msl_file = os.path.join(args.msl_folder, f"{time.strftime('%Y%m%d_%H%M%S')}_ssh_msl.tiff")
+    msl_datetime = args.date
+    msl_file = os.path.join(args.msl_folder, f"{msl_datetime.strftime('%Y%m%d_%H%M%S')}_ssh_msl.tiff")
 
     out_dir = args.output_folder
     export_cog = args.export_cog
-    export_geoparquet = args.export_geoparquet
-    apply_simplification = args.simplification
+    no_export_geoparquet = args.no_export_geoparquet
+    simplify_enabled = args.simplification
+
+    if export_cog is False and no_export_geoparquet is True:
+        logging.error(f"Results will not be saved because COG export is set to False and you don't want to export geoparquet")
+        raise ValueError(f"Results will not be saved. Please change export parameters : --export_cog or --no_export_geoparquet")
 
     # BEGIN
     if not os.path.exists(out_dir):
@@ -167,14 +176,15 @@ if __name__ == '__main__':
         logging.info(f"Computing flood extend for {ref_level+level:.2f}m of SLR")
         fd = fast_atte_bathtub(dem, slr_data, land_mask, atte_factor=atte_factor)
 
-        out_path = f"{out_dir}/{time.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level+level:.2f}m.parquet"
+        out_path = f"{out_dir}/{msl_datetime.strftime('%Y%m%d_%H%M%S')}_{'simplified_' if simplify_enabled else ''}flood_extent_{ref_level + level:.2f}m.parquet"
 
-        if export_geoparquet:
-            write_flood_extent_to_parquet(out_path, proj, geotrans, fd, apply_simplification)
+        if not no_export_geoparquet:
+            write_flood_extent_to_parquet(out_path, proj, geotrans, fd, enable_simplification=simplify_enabled)
 
         if export_cog:
-            out_path = f"{out_dir}/{time.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level+level:.2f}m.tiff"
+            out_path = f"{out_dir}/{msl_datetime.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level + level:.2f}m.tiff"
             write_cog(out_path, proj, geotrans, fd)
 
+    logging.info(f"----- Time {time.time() - timer_start_time} seconds -----")
     logging.info(f"Finish")
     del fd, dem, proj, geotrans
