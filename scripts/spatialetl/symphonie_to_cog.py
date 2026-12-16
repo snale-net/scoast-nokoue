@@ -120,6 +120,7 @@ if __name__ == "__main__":
 
     coverage = TimeCoverage(
         reader,
+        #bbox=[2.3477, 2.57, 6.3644, 6.5100],
         resolution_x=args.x_res,
         resolution_y=args.y_res,
         freq=freq,

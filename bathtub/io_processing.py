@@ -4,6 +4,8 @@ import geopandas as gpd
 import numpy as np
 from affine import Affine
 from osgeo import gdal
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from bathtub.polygonizer import parallel_raster_simplify
 
@@ -269,7 +271,14 @@ def write_cog(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata_fill_
     del dataset
 
 
-def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data, enable_simplification=False):
+def write_flood_extent_to_parquet(
+        file_path,
+        im_proj,
+        im_geotrans,
+        im_data,
+        enable_simplification=False,
+        metadata=None
+    ):
     """
        Convert a flood extent raster into polygons and export the result.
 
@@ -292,6 +301,8 @@ def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data, enab
            flood extent.
        enable_simplification : bool, optional
            Enable polygon geometry simplification. Defaults to False.
+       medadata : dict, optional
+           Metadata information of levels
 
        Returns
        -------
@@ -331,3 +342,26 @@ def write_flood_extent_to_parquet(file_path, im_proj, im_geotrans, im_data, enab
 
     logging.info(f"Writing geoparquet {file_path}")
     gdf.to_parquet(file_path, index=False)
+    to_parquet_with_metadata(gdf, file_path, metadata)
+
+def to_parquet_with_metadata(gdf, file_path, metadata):
+    # 2. Lecture de la table Parquet
+    table = pq.read_table(file_path)
+
+    # 3. Récupération des métadonnées existantes
+    existing_metadata = table.schema.metadata or {}
+
+    # 4. Conversion des métadonnées personnalisées
+    custom_metadata = {
+        str(k).encode(): str(v).encode()
+        for k, v in metadata.items()
+    }
+
+    # 5. Ajout sans écraser les métadonnées GeoParquet
+    table = table.replace_schema_metadata({
+        **existing_metadata,
+        **custom_metadata
+    })
+
+    # 6. Réécriture du fichier
+    pq.write_table(table, file_path)

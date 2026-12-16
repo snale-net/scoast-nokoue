@@ -25,11 +25,13 @@ import logging
 import os
 
 import numpy as np
+from rasterio.transform import rowcol
 
 from bathtub.atte_bathtub import  fast_atte_bathtub
 from bathtub.io_processing import read_img, write_flood_extent_to_parquet, write_cog
 from bathtub.preprocessing import extract_sea_level_at_coastline
 from bathtub.utils import nan2neginf
+from rasterio.transform import Affine, rowcol
 
 
 def get_parser():
@@ -157,11 +159,24 @@ if __name__ == '__main__':
         raise ValueError(f"Unable to find the SSH file {msl_file}")
 
     slr_data, slr_proj, slr_geotrans = read_img(msl_file, is_verbose=True)
+
+    # Find reference level at Ladji
+    longitude = 2.4294468547338455
+    latitude = 6.39704315879325
+    transform = Affine.from_gdal(*slr_geotrans)
+
+    row, col = rowcol(transform, longitude, latitude)
+    if not (0 <= row < slr_data.shape[-2] and 0 <= col < slr_data.shape[-1]):
+        logging.error("Ladji point is outside the raster")
+        raise ValueError("Ladji point is outside the raster")
+
+    ref_level = slr_data[row, col]
+
+    # Extract SLR at coastline
     slr_data = np.flip(slr_data, axis=0)
     slr_data = extract_sea_level_at_coastline(slr_data, slr_geotrans, land_mask, geotrans)
     slr_data = nan2neginf(slr_data)
     mask = np.isfinite(slr_data)
-    ref_level = np.mean(slr_data[np.isfinite(slr_data)])
 
     atte_factor = 0
 
@@ -170,16 +185,34 @@ if __name__ == '__main__':
     else:
         levels = np.arange(0,args.slr_max-ref_level,args.step)
 
+    # Build meta-data information with levels definition
+    metadata = {
+        "datetime_reference_level": msl_datetime.strftime('%Y%m%d_%H%M%S'),
+        "reference_level": f"{ref_level:.2f}",
+        "level_count": len(levels),
+        **{
+            f"level_{i}": f"{ref_level + level:.2f}"
+            for i, level in enumerate(levels)
+        }
+    }
+
     for level in levels:
         slr_data[mask] += level
 
         logging.info(f"Computing flood extend for {ref_level+level:.2f}m of SLR")
         fd = fast_atte_bathtub(dem, slr_data, land_mask, atte_factor=atte_factor)
 
-        out_path = f"{out_dir}/{msl_datetime.strftime('%Y%m%d_%H%M%S')}_{'simplified_' if simplify_enabled else ''}flood_extent_{ref_level + level:.2f}m.parquet"
+        out_path = f"{out_dir}/{'simplified_' if simplify_enabled else ''}flood_extent_{ref_level + level:.2f}m.parquet"
 
         if not no_export_geoparquet:
-            write_flood_extent_to_parquet(out_path, proj, geotrans, fd, enable_simplification=simplify_enabled)
+            write_flood_extent_to_parquet(
+                out_path,
+                proj,
+                geotrans,
+                fd,
+                enable_simplification=simplify_enabled,
+                metadata=metadata
+            )
 
         if export_cog:
             out_path = f"{out_dir}/{msl_datetime.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level + level:.2f}m.tiff"
