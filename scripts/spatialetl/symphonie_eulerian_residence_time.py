@@ -30,6 +30,11 @@ from spatialetl.providers.symphonie.coverage.netcdf.symphonie_eulerian_tracers_r
     SYMPHONIEEulerianTracersReader as CoverageReader
 from spatialetl.utils.logger import logging
 
+def positive_int(value):
+    value = int(value)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("Number of threads must be positive")
+    return value
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -83,14 +88,28 @@ def parse_args():
     parser.add_argument("--sea_ground_residence_time", required=False, action="store_true",
                         help="Compute sea residence time at ground level")
 
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "RUN", "WARNING", "ERROR", "CRITICAL"],
+        default="RUN",
+        help="Logging level (default: RUN)"
+    )
+
+    parser.add_argument(
+        "--nb-thread",
+        type=positive_int,
+        default=12,
+        help="Number of CPU threads to use (default: 12)"
+    )
+
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     timer_start_time = time.time()
-    logging.setLevel(logging.RUN)
-
     args = parse_args()
+    logging.setLevel(getattr(logging, args.log_level))
 
     Coverage.HORIZONTAL_INTERPOLATOR = "cgal"
     Coverage.HORIZONTAL_OVERLAPING_SIZE = 7
@@ -121,7 +140,7 @@ if __name__ == "__main__":
             resolution_y=args.y_res,
             start_time=date,
             end_time=date,
-            nb_thread=12)
+            nb_thread=args.nb_thread)
 
         writer = COGWriter(coverage, args.output_folder)
 

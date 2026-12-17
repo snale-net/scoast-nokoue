@@ -1,82 +1,438 @@
-## Scripts
+# SpatialETL – Nokoué Processing Scripts
 
-### 1. Generate the land sea binary mask from SYMPHONIE model
+This directory contains command-line scripts for processing SYMPHONIE model outputs and in-situ observations for the Nokoué lagoon.
 
-`symphonie_land_sea_mask.py`
+The scripts rely on the `SpatialETL` framework and provide tools to:
 
-Transform the land sea binary mask of the reference 2018 modelling to netCDF format.
-The land sea mask is useful to clip model outputs on wet areas.
+- Generate land–sea binary masks.
+- Convert SYMPHONIE model outputs into Cloud Optimized GeoTIFF (COG).
+- Extract model data at in-situ observation locations.
+- Interpolate in-situ observations onto spatial grids.
+- Compute water residence time from Eulerian tracers and Lagrangian drifters.
 
-### 2. Transform SYMPHONIE modelling to COG format
+## Table of Contents
 
-`symphonie_to_cog.py`
+- [Requirements](#requirements)
+- [Execution environment](#execution-environment)
+- [Scripts overview](#scripts-overview)
+- [1. Generate the land–sea binary mask](#1-generate-the-landsea-binary-mask)
+- [2. Convert SYMPHONIE outputs to COG](#2-convert-symphonie-outputs-to-cog)
+- [3. Extract SYMPHONIE time series](#3-extract-symphonie-time-series)
+- [4. Interpolate observations onto spatial grids](#4-interpolate-observations-onto-spatial-grids)
+- [5. Compute Eulerian residence time](#5-compute-eulerian-residence-time)
+- [6. Compute Lagrangian residence time](#6-compute-lagrangian-residence-time)
+- [Docker execution](#docker-execution)
+- [Logging and parallel processing](#logging-and-parallel-processing)
 
-Transform outputs of SYMPHONIE modelling to Cloud Optimized Geotiff format.
+## Requirements
 
-`python symphonie_to_cog.py  \
-    -g /XXX/grid.nc \
-    -d /XXX/REF2018 \
-    -o /XXX/outputs \
-    --x_res 0.002 \
-    --y_res 0.002 \
-    --freq "daily average" \
-    --start-time "2018-11-02 17:16:00" \
-    --end-time "2018-11-02 17:16:00" \    
-    --sea_surface_height`
+The scripts require the SCOAST Nokoué Python environment, including:
 
-### 3. Extract SYMPHONIE modelling to in-situ data
+- Python 3.12 or later.
+- SpatialETL.
+- SYMPHONIE data providers.
+- GDAL.
+- NetCDF4.
+- CGAL interpolation dependencies.
+- NumPy and the associated scientific Python dependencies.
 
-`symphonie_to_timeseries.py`
+The recommended execution environment is the Docker image provided with the SCOAST Nokoué project.
 
-Extract data from the SYMPHONIE modelling at in-situ data observations and store them in netCDF format.
+## Execution environment
 
-### 4. Transform in-situ data to maps
-
-`observations_to_coverage.py`
-
-Transform in-situ data from Matlab to COG format with an objective interpolation.
-
-`python observations_to_coverage.py  \
-    -i /XXX/NOK_CTD_PROF_201811.mat \ 
-    -i /XXX/NOK_CTD_PROF_201812.mat \
-    -m /XXX/NOK_sea_binary_mask.nc \
-    -o /XXX/outputs \
-    --sea_surface_salinity \
-    --sea_ground_salinity`
-
-### 5. Compute residence time from Eulerian tracers
-
-`symphonie_eulerian_residence_time.py`
-
-Compute the residence time of water from Eulerian tracers.
-
-`python symphonie_eulerian_residence_time.py  \
-    -g /XXX/grid.nc \
-    -d /XXX/REF2018 \
-    -o /XXX/outputs \  
-    --max_duration 160 \
-    --x_res 0.002 \
-    --y_res 0.002
-    --sea_surface_residence_time \
-    --sea_ground_residence_time`
-
-### 6. Compute residence time from Lagrangian tracers
-
-`symphonie_lagrangian_residence_time.py`
-
-Compute the residence time of water from Lagangrian tracers.
-
-## How to use
+Clone the repository:
 
 ```bash
-docker run -v /XXXX/:/config -it "scoast-nokoue:1.7" python /app/spatialetl/symphonie_to_cog.py  \
-    -g /XXX/grid.nc \
-    -d /XXX/REF2018 \
-    -o /XXX/outputs \
+git clone https://github.com/snale-net/scoast-nokoue.git
+cd scoast-nokoue
+```
+
+The scripts are located in:
+
+```text
+scripts/spatialetl/
+```
+
+They can be executed directly from this directory:
+
+```bash
+python scripts/spatialetl/<script_name>.py --help
+```
+
+Input and output paths must be accessible from the execution environment.
+
+## Scripts overview
+
+| Script | Description | Main output |
+|---|---|---|
+| `symphonie_land_sea_mask.py` | Generate a land–sea binary mask | NetCDF |
+| `symphonie_to_cog.py` | Convert SYMPHONIE variables to georeferenced raster products | COG |
+| `symphonie_to_timeseries.py` | Extract model variables at observation locations | NetCDF |
+| `observations_to_coverage.py` | Interpolate in-situ observations onto a spatial grid | COG |
+| `symphonie_eulerian_residence_time.py` | Compute residence time from Eulerian tracers | COG |
+| `symphonie_lagrangian_residence_time.py` | Compute residence time from Lagrangian drifters | Raster |
+
+---
+## 1. Generate the land–sea binary mask
+
+**Script:** `symphonie_land_sea_mask.py`
+
+Generates a land–sea binary mask from the reference SYMPHONIE modelling grid.
+
+The resulting mask identifies wet and dry grid cells and can be used to restrict spatial processing to lagoon and ocean areas.
+
+### Command-line arguments
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `-g`, `--grid_path` | Yes | `/config/OFFLINE/grid.nc` | Path to the SYMPHONIE grid file |
+| `-d`, `--graphique_folder` | Yes | `/config/GRAPHIQUES` | Path to the SYMPHONIE graphical output directory |
+| `-o`, `--output_file_path` | Yes | – | Path to the output NetCDF file |
+| `--x_res` | No | `0.0002` | Target longitude resolution in degrees |
+| `--y_res` | No | `0.0002` | Target latitude resolution in degrees |
+| `--log-level` | No | `RUN` | Logging level: `DEBUG`, `INFO`, `RUN`, `WARNING`, `ERROR` or `CRITICAL` |
+| `--nb-thread` | No | `12` | Number of CPU threads used for processing |
+
+### Examples
+
+Generate a land–sea binary mask using default spatial resolutions and processing settings:
+
+```bash
+python symphonie_land_sea_mask.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /grid/NOK_sea_binary_mask.nc
+```
+
+Generate a mask with a different spatial resolution:
+
+```bash
+python symphonie_land_sea_mask.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /grid/NOK_sea_binary_mask.nc \
+    --x_res 0.0005 \
+    --y_res 0.0005
+```
+
+Run the processing with 8 CPU threads and DEBUG logging:
+
+```bash
+python symphonie_land_sea_mask.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /grid/NOK_sea_binary_mask.nc \
+    --nb-thread 8 \
+    --log-level DEBUG
+```
+
+### Notes
+
+- The output file is generated in NetCDF format.
+- Spatial resolutions are expressed in geographical degrees.
+- The default processing configuration uses 12 CPU threads.
+- The default logging level is `RUN`.
+- The grid file and graphical output directory must correspond to the same SYMPHONIE simulation.
+
+
+## 2. Convert SYMPHONIE outputs to COG
+
+**Script:** `symphonie_to_cog.py`
+
+Converts SYMPHONIE model outputs into Cloud Optimized GeoTIFF (COG) files.
+
+The script supports temporal aggregation and spatial interpolation onto a regular geographical grid.
+
+Available variables:
+
+| Argument | Description |
+|---|---|
+| `--sea_surface_height` / `-ssh` | Sea surface height above mean sea level |
+| `--sea_surface_salinity` | Sea surface salinity |
+| `--sea_ground_salinity` | Sea water salinity at ground level |
+
+### Command-line arguments
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `-g`, `--grid_path` | Yes | `/config/OFFLINE/grid.nc` | SYMPHONIE grid file |
+| `-d`, `--graphique_folder` | Yes | `/config/GRAPHIQUES` | SYMPHONIE output directory |
+| `-o`, `--output_folder` | No | `./outputs` | Output directory |
+| `--x_res` | No | `0.0002` | Longitude resolution in degrees |
+| `--y_res` | No | `0.0002` | Latitude resolution in degrees |
+| `--freq` | No | `daily average` | Temporal frequency |
+| `--start-time` | No | `2018-01-01 00:00:00` | Start datetime |
+| `--end-time` | No | `2019-01-01 00:00:00` | End datetime |
+
+Supported frequencies:
+
+- `daily average`: daily temporal averaging.
+- `1d`: daily temporal sampling.
+
+Datetime format:
+
+```text
+YYYY-MM-DD HH:MM:SS
+```
+
+### Example
+
+Generate daily sea surface height and salinity products:
+
+```bash
+python symphonie_to_cog.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /config/outputs \
     --x_res 0.002 \
     --y_res 0.002 \
     --freq "daily average" \
-    --start-time "2018-11-02 17:16:00" \
-    --end-time "2018-11-02 17:16:00" \    
-    --sea_surface_height 
+    --start-time "2018-11-02 00:00:00" \
+    --end-time "2018-11-30 00:00:00" \
+    --sea_surface_height \
+    --sea_surface_salinity
 ```
+
+Generate sea surface height only:
+
+```bash
+python symphonie_to_cog.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /config/outputs \
+    --start-time "2018-11-02 00:00:00" \
+    --end-time "2018-11-02 00:00:00" \
+    --sea_surface_height
+```
+
+---
+
+## 3. Extract SYMPHONIE time series
+
+**Script:** `symphonie_to_timeseries.py`
+
+Extracts SYMPHONIE model variables at predefined in-situ observation locations.
+
+The purpose is to compare model outputs with in-situ measurements by extracting modelled values at the geographical coordinates of the observation stations.
+
+The extracted time series are stored in NetCDF format.
+
+### Execution
+
+The current README does not define the command-line interface of this script.
+
+To inspect the available arguments:
+
+```bash
+python symphonie_to_timeseries.py --help
+```
+
+The input model grid, model output directory and observation locations must be available to the script.
+
+---
+
+## 4. Interpolate observations onto spatial grids
+
+**Script:** `observations_to_coverage.py`
+
+Interpolates in-situ CTD observations from MATLAB files onto a regular spatial grid.
+
+The interpolation uses an objective interpolation method and a land–sea binary mask to restrict the interpolation to wet areas.
+
+The resulting products are exported in Cloud Optimized GeoTIFF format.
+
+### Available variables
+
+| Argument | Description |
+|---|---|
+| `--sea_surface_salinity` | Interpolate sea surface salinity |
+| `--sea_ground_salinity` | Interpolate sea water salinity at ground level |
+
+### Command-line arguments
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `-i`, `--input_path` | Yes | – | MATLAB observation file. Can be specified multiple times |
+| `-m`, `--mask_path` | Yes | – | Land–sea mask in NetCDF format |
+| `-o`, `--output_folder` | No | `./outputs` | Output directory |
+
+### Example
+
+Interpolate observations from multiple CTD campaigns:
+
+```bash
+python observations_to_coverage.py \
+    -i /data/NOK_CTD_PROF_201811.mat \
+    -i /data/NOK_CTD_PROF_201812.mat \
+    -m /data/NOK_sea_binary_mask.nc \
+    -o /data/outputs \
+    --sea_surface_salinity \
+    --sea_ground_salinity
+```
+
+Only sea surface salinity:
+
+```bash
+python observations_to_coverage.py \
+    -i /data/NOK_CTD_PROF_201811.mat \
+    -m /data/NOK_sea_binary_mask.nc \
+    -o /data/outputs \
+    --sea_surface_salinity
+```
+
+**Important:** At least one output variable should be requested.
+
+---
+
+## 5. Compute Eulerian residence time
+
+**Script:** `symphonie_eulerian_residence_time.py`
+
+Computes water residence time from Eulerian tracers released in the SYMPHONIE modelling system.
+
+For each tracer release, the script calculates the residence time at the surface and/or at ground level.
+
+The processing is performed independently for each tracer release date.
+
+### Available variables
+
+| Argument | Description |
+|---|---|
+| `--sea_surface_residence_time` | Compute surface residence time |
+| `--sea_ground_residence_time` | Compute ground-level residence time |
+
+### Command-line arguments
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `-g`, `--grid_path` | Yes | `/config/OFFLINE/grid.nc` | SYMPHONIE grid file |
+| `-d`, `--graphique_folder` | Yes | `/config/GRAPHIQUES` | SYMPHONIE output directory |
+| `-o`, `--output_folder` | No | `/config/TODTF` | Output directory |
+| `--x_res` | No | `0.0002` | Longitude resolution in degrees |
+| `--y_res` | No | `0.0002` | Latitude resolution in degrees |
+| `--max_duration` | No | `160` | Maximum residence time in days |
+
+### Example
+
+Compute surface and ground-level residence time with a maximum duration of 160 days:
+
+```bash
+python symphonie_eulerian_residence_time.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /config/TODTF \
+    --max_duration 160 \
+    --x_res 0.002 \
+    --y_res 0.002 \
+    --sea_surface_residence_time \
+    --sea_ground_residence_time
+```
+
+Compute surface residence time only:
+
+```bash
+python symphonie_eulerian_residence_time.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    -o /config/TODTF \
+    --max_duration 160 \
+    --sea_surface_residence_time
+```
+
+---
+
+## 6. Compute Lagrangian residence time
+
+**Script:** `symphonie_lagrangian_residence_time.py`
+
+Computes water residence time using Lagrangian drifters released in the SYMPHONIE modelling system.
+
+The script processes drifter trajectories and estimates residence time using their spatial and temporal evolution.
+
+### Current configuration
+
+The current implementation uses predefined paths and parameters:
+
+| Parameter | Value | Description |
+|---|---|---|
+| Drifter directory | `/config/DRIFTERS/Drifter_1erOct` | Lagrangian drifter data |
+| Land–sea mask | `/grid/NOK_sea_binary_mask.nc` | NetCDF land–sea mask |
+| Time frequency | `12SMS` | Temporal selection |
+| Maximum duration | `160 days` | Residence time computation period |
+| X resolution | `0.0002` | Longitude resolution in degrees |
+| Y resolution | `0.0002` | Latitude resolution in degrees |
+| Output directory | `/config/outputs` | Output directory |
+
+### Execution
+
+```bash
+python symphonie_lagrangian_residence_time.py
+```
+
+**Note:** Input paths, temporal parameters, spatial resolution and output directory are currently hardcoded in the script. They are not exposed as command-line arguments.
+
+---
+
+## Docker execution
+
+The recommended way to execute the scripts is through the SCOAST Nokoué Docker environment.
+
+### Load the Docker image
+
+```bash
+docker load -i scoast-nokoue-v1.X.tar
+```
+
+### Mount input and output directories
+
+The following example mounts a local working directory inside the container:
+
+```bash
+docker run --rm \
+    -v /path/to/data:/config \
+    -v /path/to/grid:/grid \
+    -it scoast-nokoue:1.7 \
+    python /app/spatialetl/symphonie_to_cog.py \
+        -g /config/OFFLINE/grid.nc \
+        -d /config/GRAPHIQUES \
+        -o /config/outputs \
+        --start-time "2018-11-02 00:00:00" \
+        --end-time "2018-11-02 00:00:00" \
+        --sea_surface_height
+```
+
+The `-v` option maps directories from the host machine into the container.
+
+This allows the scripts to access input datasets and write results directly to the host filesystem.
+
+### Example:
+
+Example: observations interpolation
+```bash
+docker run --rm \
+    -v /path/to/data:/data \
+    -it scoast-nokoue:1.7 \
+    python /app/spatialetl/observations_to_coverage.py \
+        -i /data/NOK_CTD_PROF_201811.mat \
+        -m /data/NOK_sea_binary_mask.nc \
+        -o /data/outputs \
+        --sea_surface_salinity
+```
+
+### Logging and parallel processing
+
+The scripts use the SpatialETL logging system to report processing information.
+
+Some scripts currently configure the logging level directly in their source code:
+logging.setLevel(logging.RUN)
+The number of processing threads is also currently configured directly in the source code for some scripts:
+nb_thread=12
+These settings can be modified in the corresponding script if required.
+
+### Notes
+- Spatial resolutions are expressed in geographical degrees.
+- SYMPHONIE input files must be consistent with the selected grid.
+- The land–sea mask must use the same geographical reference and grid coverage as the input datasets.
+- Output directories are created automatically by scripts that expose an output directory argument.
+- Some scripts still use hardcoded paths and processing parameters. Their configuration can be adapted directly in the source code.
+

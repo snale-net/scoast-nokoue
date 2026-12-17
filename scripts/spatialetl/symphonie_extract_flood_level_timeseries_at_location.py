@@ -19,14 +19,18 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 import argparse
+import json
 import os
 from datetime import timedelta, datetime
 
 import numpy as np
 import pyarrow.parquet as pq
+import time
+import sys
+sys.path.append(".")
 
 from spatialetl.point import TimeMultiPoint
-from spatialetl.providers.nokoue.point.ascii.nokoue_time_point_writer import NokoueTimePointWriter
+from spatialetl.providers.nokoue.point.ascii.nokoue_time_point_writer import NokoueFloodTimePointWriter
 from spatialetl.providers.symphonie.point.netcdf.symphonie_reader import SYMPHONIEReader
 from spatialetl.utils.logger import logging
 
@@ -85,14 +89,35 @@ def parse_args():
         default="./outputs"
     )
 
+    parser.add_argument(
+        "--location_longitude",
+        type=float,
+        default=2.4294468547338455,
+        help="Longitude of the location where the reference level is extracted (default : Ladji station longitude).",
+    )
+    parser.add_argument(
+        "--location_latitude",
+        type=float,
+        default=6.39704315879325,
+        help="Latitude of the location where the reference level is extracted (default : Ladji station latitude).",
+    )
+
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "RUN", "WARNING", "ERROR", "CRITICAL"],
+        default="RUN",
+        help="Logging level (default: RUN)"
+    )
+
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     start_time = time.time()
-    logging.setLevel(logging.RUN)
-
     args = parse_args()
+
+    logging.setLevel(getattr(logging, args.log_level))
 
     file_path = args.flood_atlas_path
 
@@ -102,18 +127,19 @@ if __name__ == "__main__":
         for k, v in metadata.items()
     }
 
-    if not "level_count" in metadata:
+    if not "flood_atlas" in metadata:
         logging.error("No flood atlas metadata found in the GeoParquet file.")
         raise ValueError("No flood atlas metadata found in the GeoParquet file.")
 
+    flood_atlas = json.loads(metadata["flood_atlas"])
     levels = np.array([
-        float(metadata[f"level_{i}"])
-        for i in range(int(metadata["level_count"]))
+        float(flood_atlas[f"level_{i}"])
+        for i in range(int(flood_atlas["level_count"]))
     ])
 
-    # Ladji point coordinates
-    longitude = 2.4294468547338455
-    latitude = 6.39704315879325
+    # Point coordinates
+    longitude = args.location_longitude
+    latitude = args.location_latitude
 
     # We don't interpolate in time so we set the timedelta to the SYMPHONIE output frequency
     if args.freq == "daily average":
@@ -125,7 +151,7 @@ if __name__ == "__main__":
         TimeMultiPoint.TIME_DELTA = timedelta(hours=90)
         freq = args.freq
 
-    stationCoords = {'Ladji': [longitude, latitude]}
+    stationCoords = {'Location of reference level': [longitude, latitude]}
 
     # Read the SYMPHONIE output
     reader = SYMPHONIEReader(
@@ -142,7 +168,7 @@ if __name__ == "__main__":
     )
 
     os.makedirs(args.output_folder, exist_ok=True)
-    writer = NokoueTimePointWriter(
+    writer = NokoueFloodTimePointWriter(
         myPoints,
         0,
         os.path.join(

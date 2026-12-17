@@ -30,6 +30,12 @@ from spatialetl.providers.symphonie.coverage.netcdf.symphonie_reader import SYMP
 from spatialetl.utils.logger import logging
 
 
+def positive_int(value):
+    value = int(value)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("Number of threads must be positive")
+    return value
+
 def parse_args():
     parser = argparse.ArgumentParser()
 
@@ -95,13 +101,28 @@ def parse_args():
 
     parser.add_argument("--sea_ground_salinity", required=False, action="store_true", help="Compute sea water salinity at ground level")
 
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "RUN", "WARNING", "ERROR", "CRITICAL"],
+        default="RUN",
+        help="Logging level (default: RUN)"
+    )
+
+    parser.add_argument(
+        "--nb-thread",
+        type=positive_int,
+        default=12,
+        help="Number of CPU threads to use (default: 12)"
+    )
+
     return parser.parse_args()
 
 if __name__ == "__main__":
     start_time = time.time()
-    logging.setLevel(logging.INFO)
-
     args = parse_args()
+
+    logging.setLevel(getattr(logging, args.log_level))
 
     Coverage.HORIZONTAL_INTERPOLATOR = "cgal"
 
@@ -126,7 +147,7 @@ if __name__ == "__main__":
         freq=freq,
         start_time=args.start_time,
         end_time=args.end_time,
-        nb_thread=12);
+        nb_thread=args.nb_thread);
 
     os.makedirs(args.output_folder, exist_ok=True)
     writer = COGWriter(coverage, args.output_folder)

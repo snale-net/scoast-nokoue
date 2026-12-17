@@ -30,7 +30,37 @@ from spatialetl.point.io.ascii.default_time_point_writer import DefaultTimePoint
 from spatialetl.utils.logger import logging
 
 
-class NokoueTimePointWriter(DefaultTimePointWriter):
+class NokoueFloodTimePointWriter(DefaultTimePointWriter):
+    """
+      Writer for exporting flood levels at a given geographical point over time.
+
+      This class extends DefaultTimePointWriter to extract sea surface height
+      values and associate each value with the nearest reference flood level
+      provided during initialization.
+
+      The output is written to a tab-separated text file (TSV), including
+      station information, geographical coordinates, metadata and column
+      descriptions in the file header.
+
+      Attributes:
+          levels (numpy.ndarray): Reference flood levels (in meters) used to
+              determine the nearest flood level for each time step.
+
+      Args:
+          myPointCoords: Geographical coordinates of the point to process.
+          index_point (int): Index of the selected point in the input dataset.
+          myFile (str): Path to the output file.
+          levels (numpy.ndarray): Reference flood levels (in meters).
+          append (bool, optional): If True, append data to an existing file
+              without rewriting its header. Defaults to False.
+
+      Methods:
+          close(): Writes the collected data to the output file and, when
+              creating a new file, adds a descriptive metadata header.
+          write_variable_flood_level(): Extracts sea surface height values
+              over time and assigns each value to its nearest reference
+              flood level.
+      """
 
     def __init__(self, myPointCoords, index_point, myFile, levels, append=False):
         DefaultTimePointWriter.__init__(self, myPointCoords, index_point, myFile, append=append)

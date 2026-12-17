@@ -18,20 +18,63 @@
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
+import argparse
 import logging
 
-from bathtub.atte_bathtub import read_img, write_img, rasterize_land_sea_mask
+import time
+
+from bathtub.io_processing import read_img, write_img
+from bathtub.preprocessing import rasterize_land_sea_mask
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "-d", "--dem_file_path",
+        type=str,
+        help="Path to the observations MATLAB file",
+        required=True
+    )
+
+    parser.add_argument(
+        "-m", "--mask_shapefile_path",
+        type=str,
+        help="Path to the mask file (NetCDF format)",
+        required=True,
+    )
+
+    parser.add_argument(
+        "-o", "--output_file_path",
+        type=str,
+        help="Path to the file where the results are stored (default: ./outputs/flood_nokoue_mask.tif)",
+        default="./outputs/flood_nokoue_mask.tif"
+    )
+
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        default="INFO",
+        help="Logging level (default: INFO)"
+    )
+
+    return parser.parse_args()
+
 
 if __name__ == '__main__':
-    logging.basicConfig(format='[%(levelname)s] %(message)s', level=logging.INFO)
+    timer_start_time = time.time()
+    args = parse_args()
+    logging.basicConfig(format='[%(levelname)s] %(message)s', level=getattr(logging, args.log_level))
 
-    dem_file = "/dem/MNS_PHR_20241202_4326.tif"
-    mask_shapefile = "/dem/merged.shp"
-    out_maskfile = "/dem/flood_nokoue_mask.tif"
+    dem_file = args.dem_file_path
+    mask_shapefile = args.mask_shapefile_path
+    out_maskfile = args.output_file_path
 
     dem, proj, geotrans = read_img(dem_file, is_verbose=True)
 
     # Generate the land sea mask
+    logging.info(f"Rasterizing the land sea mask...")
     land_mask = rasterize_land_sea_mask(
         mask_shapefile,
         dem,
@@ -40,5 +83,7 @@ if __name__ == '__main__':
     )
 
     write_img(out_maskfile, proj, geotrans, land_mask)
-    logging.info(f"Finish: {out_maskfile}")
+
+    logging.info(f"----- Time {time.time() - timer_start_time} seconds -----")
+    logging.info(f"Finish")
     del dem, proj, geotrans

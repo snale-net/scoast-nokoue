@@ -56,13 +56,20 @@ def parse_args():
 
     parser.add_argument("--sea_ground_salinity", required=False, action="store_true", help="Compute sea water salinity at ground level")
 
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "RUN", "WARNING", "ERROR", "CRITICAL"],
+        default="RUN",
+        help="Logging level (default: RUN)"
+    )
+
     return parser.parse_args()
 
 if __name__ == "__main__":
     start_time = time.time()
-    logging.setLevel(logging.RUN)
-
     args = parse_args()
+    logging.setLevel(getattr(logging, args.log_level))
 
     # Read data from CTD Coverage reader
     reader = CoverageReader(

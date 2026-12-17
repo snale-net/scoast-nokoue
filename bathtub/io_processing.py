@@ -1,3 +1,4 @@
+import json
 import logging
 
 import geopandas as gpd
@@ -160,7 +161,14 @@ def write_img(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata_fill_
     del dataset
 
 
-def write_cog(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata_fill_value=-32768.):
+def write_cog(file_path,
+              im_proj,
+              im_geotrans,
+              im_data,
+              dtype=None,
+              nodata_fill_value=-32768.,
+              metadata=None
+    ):
     """
         Write a NumPy array to a Cloud Optimized GeoTIFF (COG) file.
 
@@ -202,6 +210,9 @@ def write_cog(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata_fill_
             input array are replaced with this value when it is not None.
             If None, NaN values are preserved and no NoData value is assigned.
             Defaults to -32768.
+
+        medadata : dict, optional
+           Metadata information of levels
 
         Returns
         -------
@@ -262,10 +273,14 @@ def write_cog(file_path, im_proj, im_geotrans, im_data, dtype=None, nodata_fill_
         creationOptions=[
             "COMPRESS=DEFLATE",
             "PREDICTOR=FLOATING_POINT",
-            "BLOCKSIZE=512",
+            "BLOCKSIZE=1024",
             "OVERVIEWS=AUTO",
             "BIGTIFF=IF_SAFER",
         ],
+        metadataOptions=[
+            f"{key}={json.dumps(value) if isinstance(value, (dict, list)) else value}"
+            for key, value in metadata.items()
+        ]
     )
 
     del dataset
@@ -353,7 +368,10 @@ def to_parquet_with_metadata(gdf, file_path, metadata):
 
     # 4. Conversion des métadonnées personnalisées
     custom_metadata = {
-        str(k).encode(): str(v).encode()
+        str(k).encode(): (
+            json.dumps(v).encode() if isinstance(v, (dict, list))
+            else str(v).encode()
+        )
         for k, v in metadata.items()
     }
 

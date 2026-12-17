@@ -19,19 +19,18 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 import argparse
-import time
-from datetime import datetime
 import logging
 import os
+from datetime import datetime
 
 import numpy as np
-from rasterio.transform import rowcol
+import time
+from rasterio.transform import Affine, rowcol
 
-from bathtub.atte_bathtub import  fast_atte_bathtub
+from bathtub.atte_bathtub import fast_atte_bathtub
 from bathtub.io_processing import read_img, write_flood_extent_to_parquet, write_cog
 from bathtub.preprocessing import extract_sea_level_at_coastline
 from bathtub.utils import nan2neginf
-from rasterio.transform import Affine, rowcol
 
 
 def get_parser():
@@ -114,6 +113,19 @@ def get_parser():
         default=2.0
     )
 
+    parser.add_argument(
+        "--location_longitude",
+        type=float,
+        default=2.4294468547338455,
+        help="Lontitude of the location where the reference level is extracted (default : Ladji station longitude).",
+    )
+    parser.add_argument(
+        "--location_latitude",
+        type=float,
+        default=6.39704315879325,
+        help="Latitude of the location where the reference level is extracted (default : Ladji station latitude).",
+    )
+
     return parser
 
 
@@ -137,8 +149,10 @@ if __name__ == '__main__':
     simplify_enabled = args.simplification
 
     if export_cog is False and no_export_geoparquet is True:
-        logging.error(f"Results will not be saved because COG export is set to False and you don't want to export geoparquet")
-        raise ValueError(f"Results will not be saved. Please change export parameters : --export_cog or --no_export_geoparquet")
+        logging.error(
+            f"Results will not be saved because COG export is set to False and you don't want to export geoparquet")
+        raise ValueError(
+            f"Results will not be saved. Please change export parameters : --export_cog or --no_export_geoparquet")
 
     # BEGIN
     if not os.path.exists(out_dir):
@@ -157,18 +171,17 @@ if __name__ == '__main__':
     if not os.path.exists(msl_file):
         logging.error(f"Unable to find the SSH file {msl_file}")
         raise ValueError(f"Unable to find the SSH file {msl_file}")
-
     slr_data, slr_proj, slr_geotrans = read_img(msl_file, is_verbose=True)
 
-    # Find reference level at Ladji
-    longitude = 2.4294468547338455
-    latitude = 6.39704315879325
+    # Find reference level at the given location
+    longitude = args.location_longitude
+    latitude = args.location_latitude
     transform = Affine.from_gdal(*slr_geotrans)
 
     row, col = rowcol(transform, longitude, latitude)
     if not (0 <= row < slr_data.shape[-2] and 0 <= col < slr_data.shape[-1]):
-        logging.error("Ladji point is outside the raster")
-        raise ValueError("Ladji point is outside the raster")
+        logging.error("Location point is outside the raster")
+        raise ValueError("Location point is outside the raster")
 
     ref_level = slr_data[row, col]
 
@@ -180,26 +193,30 @@ if __name__ == '__main__':
 
     atte_factor = 0
 
-    if  args.step == None:
+    if args.step == None:
         levels = [0]
     else:
-        levels = np.arange(0,args.slr_max-ref_level,args.step)
+        levels = np.arange(0, args.slr_max - ref_level, args.step)
 
-    # Build meta-data information with levels definition
+    # Build meta-data information with flood atlas definition
     metadata = {
-        "datetime_reference_level": msl_datetime.strftime('%Y%m%d_%H%M%S'),
-        "reference_level": f"{ref_level:.2f}",
-        "level_count": len(levels),
-        **{
-            f"level_{i}": f"{ref_level + level:.2f}"
-            for i, level in enumerate(levels)
+        "flood_atlas": {
+            "datetime_reference_level": msl_datetime.strftime('%Y%m%d_%H%M%S'),
+            "reference_level": f"{ref_level:.2f}",
+            "level_count": len(levels),
+            **{
+                f"level_{i}": f"{ref_level + level:.2f}"
+                for i, level in enumerate(levels)
+            }
         }
     }
 
     for level in levels:
         slr_data[mask] += level
 
-        logging.info(f"Computing flood extend for {ref_level+level:.2f}m of SLR")
+        logging.info(f"Computing flood extend for {ref_level + level:.2f}m of SLR")
+
+        metadata["level"] = f"{ref_level + level:.2f}"
         fd = fast_atte_bathtub(dem, slr_data, land_mask, atte_factor=atte_factor)
 
         out_path = f"{out_dir}/{'simplified_' if simplify_enabled else ''}flood_extent_{ref_level + level:.2f}m.parquet"
@@ -215,8 +232,8 @@ if __name__ == '__main__':
             )
 
         if export_cog:
-            out_path = f"{out_dir}/{msl_datetime.strftime('%Y%m%d_%H%M%S')}_flood_extent_{ref_level + level:.2f}m.tiff"
-            write_cog(out_path, proj, geotrans, fd)
+            out_path = f"{out_dir}/flood_extent_{ref_level + level:.2f}m.tiff"
+            write_cog(out_path, proj, geotrans, fd, metadata=metadata)
 
     logging.info(f"----- Time {time.time() - timer_start_time} seconds -----")
     logging.info(f"Finish")
