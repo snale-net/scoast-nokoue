@@ -67,8 +67,8 @@ def get_parser():
     parser.add_argument(
         "--date",
         type=datetime.fromisoformat,
-        default=datetime.fromisoformat("2018-01-01 12:00:05"),
-        help="Date time for the computation of the flooding in YYYYMMDD_hhmmss format (default: 20180101_120005)",
+        default=datetime.fromisoformat("2018-12-21 14:24:00"),
+        help="Date time for the computation of the flooding in YYYYMMDD_hhmmss format (default: 20181221_142400)",
         required=True,
     )
 

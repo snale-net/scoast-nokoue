@@ -25,7 +25,7 @@ requires-python = ">=3.12"
 authors = [
   {name = "Fabien RÉTIF", email = "fabien.retif@snale.net"},
 ]
-description = "Data transformation scripts for Nokoue modelling"
+description = "Python tools for coastal modelling data processing, flood mapping and configuration generation in the Lake Nokoué region."
 readme = "README.md"
 
 dependencies = [
