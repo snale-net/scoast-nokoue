@@ -2,7 +2,7 @@
 
 This directory contains scripts for generating SYMPHONIE model configurations for the Nokoué lagoon.
 
-The configuration generation relies on the `Model-Confignuilder` framework and the Nokoué-specific provider `S26Nokoue`.
+The configuration generation relies on the `Model-Configbuilder` framework and the Nokoué-specific provider `S26Nokoue`.
 
 The generated configuration includes the model grid, MPI domain decomposition, atmospheric and oceanic forcing datasets, tidal forcing, river discharge and optional tracer release settings.
 
@@ -32,7 +32,7 @@ The generated configuration includes:
 - Model grid and geographical coordinates.
 - Bathymetry.
 - MPI domain decomposition and hole definitions.
-- Optional Acadjas and mangrove mask.
+- Optional Acadjas mask.
 - Meteorological forcing.
 - Ocean boundary forcing.
 - Tidal forcing.
@@ -45,7 +45,7 @@ The execution environment requires:
 
 - Python 3.12 or later.
 - `model-configbuilder`.
-- `model-configbuilder-providers-symphonie`.
+- `model-configbuilder-providers-symphonie` that is only available through the private SNALE GitHub repositoryies.
 - Access to all required input datasets and forcing files.
 
 The recommended execution environment is the SCOAST Nokoué Docker image.

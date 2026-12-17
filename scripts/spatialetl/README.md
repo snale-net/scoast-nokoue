@@ -207,9 +207,9 @@ python symphonie_to_cog.py \
 
 ---
 
-## 3. Extract SYMPHONIE time series
+## 3. Extract SYMPHONIE time series at observations
 
-**Script:** `symphonie_to_timeseries.py`
+**Script:** `symphonie_extract_timeseries_at_observations.py`
 
 Extracts SYMPHONIE model variables at predefined in-situ observation locations.
 
@@ -219,15 +219,10 @@ The extracted time series are stored in NetCDF format.
 
 ### Execution
 
-The current README does not define the command-line interface of this script.
-
-To inspect the available arguments:
-
 ```bash
-python symphonie_to_timeseries.py --help
+python symphonie_extract_timeseries_at_observations.py
 ```
-
-The input model grid, model output directory and observation locations must be available to the script.
+**Note:** Input paths, temporal parameters, spatial resolution and output directory are currently hardcoded in the script. They are not exposed as command-line arguments.
 
 ---
 
@@ -419,6 +414,8 @@ docker run --rm \
         --sea_surface_salinity
 ```
 
+---
+
 ### Logging and parallel processing
 
 The scripts use the SpatialETL logging system to report processing information.
@@ -428,6 +425,8 @@ logging.setLevel(logging.RUN)
 The number of processing threads is also currently configured directly in the source code for some scripts:
 nb_thread=12
 These settings can be modified in the corresponding script if required.
+
+---
 
 ### Notes
 - Spatial resolutions are expressed in geographical degrees.
