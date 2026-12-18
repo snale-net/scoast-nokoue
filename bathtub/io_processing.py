@@ -3,10 +3,9 @@ import logging
 
 import geopandas as gpd
 import numpy as np
+import pyarrow.parquet as pq
 from affine import Affine
 from osgeo import gdal
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 from bathtub.polygonizer import parallel_raster_simplify
 
@@ -168,7 +167,7 @@ def write_cog(file_path,
               dtype=None,
               nodata_fill_value=-32768.,
               metadata=None
-    ):
+              ):
     """
         Write a NumPy array to a Cloud Optimized GeoTIFF (COG) file.
 
@@ -266,23 +265,36 @@ def write_cog(file_path,
             if nodata_fill_value is not None:
                 dataset.GetRasterBand(i + 1).SetNoDataValue(nodata_fill_value)
 
-    gdal.Translate(
+    # Reformat metadata for gdal
+    metadata_gdal = {
+        key: json.dumps(value, ensure_ascii=False)
+        if isinstance(value, (dict, list))
+        else str(value)
+        for key, value in metadata.items()
+    }
+
+    # Add metadata to the dataset
+    dataset.SetMetadata({
+        **(dataset.GetMetadata() or {}),
+        **metadata_gdal
+    })
+
+    gdal.Warp(
         file_path,
         dataset,
         format="COG",
+        dstSRS="EPSG:3857",
+        resampleAlg="bilinear",
+        copyMetadata=True,
         creationOptions=[
+            "TILING_SCHEME=GoogleMapsCompatible",
             "COMPRESS=DEFLATE",
-            "PREDICTOR=FLOATING_POINT",
-            "BLOCKSIZE=1024",
-            "OVERVIEWS=AUTO",
-            "BIGTIFF=IF_SAFER",
-        ],
-        metadataOptions=[
-            f"{key}={json.dumps(value) if isinstance(value, (dict, list)) else value}"
-            for key, value in metadata.items()
+            "ALIGNED_LEVELS=4",
+            "OVERVIEW_RESAMPLING=AVERAGE",
+            "OVERVIEWS=IGNORE_EXISTING",
+            "NUM_THREADS=ALL_CPUS",
         ]
     )
-
     del dataset
 
 
@@ -293,7 +305,7 @@ def write_flood_extent_to_parquet(
         im_data,
         enable_simplification=False,
         metadata=None
-    ):
+):
     """
        Convert a flood extent raster into polygons and export the result.
 
@@ -358,6 +370,7 @@ def write_flood_extent_to_parquet(
     logging.info(f"Writing geoparquet {file_path}")
     gdf.to_parquet(file_path, index=False)
     to_parquet_with_metadata(gdf, file_path, metadata)
+
 
 def to_parquet_with_metadata(gdf, file_path, metadata):
     # 2. Lecture de la table Parquet

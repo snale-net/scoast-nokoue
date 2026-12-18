@@ -26,8 +26,6 @@ from datetime import timedelta, datetime
 import numpy as np
 import pyarrow.parquet as pq
 import time
-import sys
-sys.path.append(".")
 
 from spatialetl.point import TimeMultiPoint
 from spatialetl.providers.nokoue.point.ascii.nokoue_time_point_writer import NokoueFloodTimePointWriter
