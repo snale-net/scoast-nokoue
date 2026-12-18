@@ -71,6 +71,7 @@ Input and output paths must be accessible from the execution environment.
 | `observations_to_coverage.py` | Interpolate in-situ observations onto a spatial grid | COG |
 | `symphonie_eulerian_residence_time.py` | Compute residence time from Eulerian tracers | COG |
 | `symphonie_lagrangian_residence_time.py` | Compute residence time from Lagrangian drifters | Raster |
+| `symphonie_extract_flood_level_timeseries_at_location.py` | Extract flood-level time series from SYMPHONIE outputs at a reference location | TXT |
 
 ---
 ## 1. Generate the land–sea binary mask
@@ -367,6 +368,124 @@ python symphonie_lagrangian_residence_time.py
 **Note:** Input paths, temporal parameters, spatial resolution and output directory are currently hardcoded in the script. They are not exposed as command-line arguments.
 
 ---
+
+## 7. Extract flood-level time series at a location
+
+**Script:** `symphonie_extract_flood_level_timeseries_at_location.py`
+
+Extracts flood-level time series from SYMPHONIE model outputs at a user-defined geographical location.
+
+The script combines SYMPHONIE water-level simulations with flood-level thresholds defined in a flood atlas stored in GeoParquet format.
+
+The extracted time series are processed using the `NokoueFloodTimePointWriter`, which computes flood-level information based on the thresholds provided by the flood atlas.
+
+This processing can be used to identify the associated flood-level categories.
+
+### Input data
+
+The script requires three input datasets:
+
+| Input | Format | Description |
+|---|---|---|
+| SYMPHONIE grid | NetCDF | Model grid (`grid.nc`) |
+| SYMPHONIE outputs | SYMPHONIE graphical outputs | Model simulation files located in the graphical output directory |
+| Flood atlas | GeoParquet | Flood atlas containing flood-level thresholds in its metadata |
+
+**Important:** The GeoParquet file must contain a `flood_atlas` metadata entry. This metadata must define:
+- `level_count`: Number of flood-level thresholds.
+- `level_0`, `level_1`, ..., `level_n`: Flood-level threshold values.
+
+The script reads these values directly from the GeoParquet metadata.
+
+### Command-line arguments
+
+| Argument | Required | Default | Description |
+|---|---|---|---|
+| `-g`, `--grid_path` | Yes | `/config/OFFLINE/grid.nc` | Path to the SYMPHONIE grid file |
+| `-d`, `--graphique_folder` | Yes | `/config/GRAPHIQUES` | Path to the SYMPHONIE graphical output directory |
+| `--flood_atlas_path` | Yes | – | Path to the flood atlas GeoParquet file |
+| `--freq` | No | `daily average` | Target temporal frequency (`daily average` or `1d`) |
+| `--start-time` | No | `2018-01-01 00:00:00` | Start datetime |
+| `--end-time` | No | `2019-01-01 00:00:00` | End datetime |
+| `-o`, `--output_folder` | No | `./outputs` | Directory where the output file is stored |
+| `--location_longitude` | No | `2.4294468547338455` | Longitude of the reference location |
+| `--location_latitude` | No | `6.39704315879325` | Latitude of the reference location |
+| `--log-level` | No | `RUN` | Logging level: `DEBUG`, `INFO`, `RUN`, `WARNING`, `ERROR` or `CRITICAL` |
+
+### Temporal configuration
+
+The script supports two frequency options:
+
+- `daily average`: Computes daily mean water levels using temporal averaging.
+- `1d`: Uses the alternative temporal configuration implemented in the script.
+
+Datetime arguments must follow the ISO format:
+
+```text
+YYYY-MM-DD HH:MM:SS
+```
+
+The default extraction period is from January 1, 2018 to January 1, 2019.
+
+### Example
+
+Extract daily average flood-level time series at the default reference location (Ladji station):
+
+```bash
+python symphonie_extract_flood_level_timeseries_at_location.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    --flood_atlas_path /data/flood_atlas.geoparquet \
+    --freq "daily average" \
+    --start-time "2018-11-01 00:00:00" \
+    --end-time "2018-12-01 00:00:00" \
+    -o /config/outputs
+```
+
+Extract flood-level time series at a custom geographical location:
+
+```bash
+python symphonie_extract_flood_level_timeseries_at_location.py \
+    -g /config/OFFLINE/grid.nc \
+    -d /config/GRAPHIQUES \
+    --flood_atlas_path /data/flood_atlas.geoparquet \
+    --freq "daily average" \
+    --start-time "2018-11-01 00:00:00" \
+    --end-time "2018-12-01 00:00:00" \
+    --location_longitude 2.4294 \
+    --location_latitude 6.3970 \
+    -o /config/outputs \
+    --log-level INFO
+```
+
+### Output
+
+The script generates a text file containing the extracted flood-level time series.
+
+The output filename follows this convention:
+
+```text
+flood_level_timeseries_<start-month-year>_to_<end-month-year>.txt
+```
+
+For example:
+
+```text
+flood_level_timeseries_11-2018_to_12-2018.txt
+```
+
+The output directory is automatically created if it does not already exist.
+
+### Notes
+
+- The reference location defaults to the Ladji station.
+- Longitude and latitude are expressed in geographical degrees.
+- The flood atlas must contain valid `flood_atlas` metadata.
+- The SYMPHONIE grid and graphical outputs must belong to the same simulation.
+- The output is stored in text format.
+- The default temporal processing uses daily averaging.
+
+--- 
 
 ## Docker execution
 
