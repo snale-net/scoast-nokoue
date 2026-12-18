@@ -17,10 +17,11 @@ The scripts rely on the `SpatialETL` framework and provide tools to:
 - [Scripts overview](#scripts-overview)
 - [1. Generate the land–sea binary mask](#1-generate-the-landsea-binary-mask)
 - [2. Convert SYMPHONIE outputs to COG](#2-convert-symphonie-outputs-to-cog)
-- [3. Extract SYMPHONIE time series](#3-extract-symphonie-time-series)
+- [3. Extract SYMPHONIE time series](#3-extract-symphonie-time-series-at-observations)
 - [4. Interpolate observations onto spatial grids](#4-interpolate-observations-onto-spatial-grids)
 - [5. Compute Eulerian residence time](#5-compute-eulerian-residence-time)
 - [6. Compute Lagrangian residence time](#6-compute-lagrangian-residence-time)
+- [7. Extract flood-level time series at a location](#7-extract-flood-level-time-series-at-a-location)
 - [Docker execution](#docker-execution)
 - [Logging and parallel processing](#logging-and-parallel-processing)
 
